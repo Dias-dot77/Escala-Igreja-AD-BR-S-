@@ -1,0 +1,483 @@
+const STORAGE_PESSOAS = "escala_igreja_pessoas_v1";
+const STORAGE_ESCALAS = "escala_igreja_escalas_v1";
+
+const MESES = [
+  "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
+  "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"
+];
+
+const DIAS_SEMANA = [
+  "Domingo", "Segunda-feira", "Terça-feira", "Quarta-feira",
+  "Quinta-feira", "Sexta-feira", "Sábado"
+];
+
+const elMes = document.getElementById("mes");
+const elData = document.getElementById("data");
+const elDiaSemana = document.getElementById("diaSemana");
+const elFormPessoa = document.getElementById("formPessoa");
+const elNomePessoa = document.getElementById("nomePessoa");
+const elListaPessoas = document.getElementById("listaPessoas");
+const elCargoAbrir = document.getElementById("cargoAbrir");
+const elCargoFechar = document.getElementById("cargoFechar");
+const elCargoLateral = document.getElementById("cargoLateral");
+const elCargoFrente = document.getElementById("cargoFrente");
+const elBtnRodizio = document.getElementById("btnRodizio");
+const elBtnSalvarEscala = document.getElementById("btnSalvarEscala");
+const elHistorico = document.getElementById("historicoEscalas");
+const elMesExportar = document.getElementById("mesExportar");
+const elBtnBaixarEscalaMes = document.getElementById("btnBaixarEscalaMes");
+
+let pessoas = carregarJSON(STORAGE_PESSOAS, [
+  "Marcos/Juceli",
+  "Daurivan/Naty",
+  "Alex/Fabiana",
+  "Gledison/Joina"
+]);
+
+let escalas = carregarJSON(STORAGE_ESCALAS, []);
+
+function carregarJSON(chave, padrao) {
+  try {
+    const raw = localStorage.getItem(chave);
+    return raw ? JSON.parse(raw) : padrao;
+  } catch {
+    return padrao;
+  }
+}
+
+function salvarJSON(chave, valor) {
+  localStorage.setItem(chave, JSON.stringify(valor));
+}
+
+function nomePrincipal(casalOuNome) {
+  if (!casalOuNome) return "";
+  return casalOuNome.split("/")[0].trim();
+}
+
+function formatarDataBR(iso) {
+  if (!iso || !iso.includes("-")) return iso || "";
+  const [ano, mes, dia] = iso.split("-");
+  return `${dia}/${mes}/${ano}`;
+}
+
+function atualizarDiaPelaData() {
+  const val = elData.value;
+  if (!val) {
+    elDiaSemana.value = "";
+    return;
+  }
+  const [ano, mesNum, dia] = val.split("-").map(Number);
+  const dt = new Date(ano, mesNum - 1, dia);
+  if (!Number.isNaN(dt.getTime())) {
+    elDiaSemana.value = DIAS_SEMANA[dt.getDay()];
+    elMes.value = MESES[dt.getMonth()];
+    if (elMesExportar) {
+      elMesExportar.value = MESES[dt.getMonth()];
+    }
+  }
+}
+
+function renderizarMesesExportacao() {
+  if (!elMesExportar) return;
+  const atual = elMesExportar.value || elMes.value || "Janeiro";
+  elMesExportar.innerHTML = "";
+  MESES.forEach((m) => {
+    const opt = document.createElement("option");
+    opt.value = m;
+    opt.textContent = m;
+    elMesExportar.appendChild(opt);
+  });
+  elMesExportar.value = MESES.includes(atual) ? atual : "Janeiro";
+}
+
+function renderizarPessoas() {
+  elListaPessoas.innerHTML = "";
+  pessoas.forEach((pessoa, idx) => {
+    const li = document.createElement("li");
+    li.className = "tag-pessoa";
+    li.innerHTML = `<span>${escaparHTML(pessoa)}</span>`;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.title = "Remover";
+    btn.textContent = "×";
+    btn.addEventListener("click", () => {
+      pessoas.splice(idx, 1);
+      salvarJSON(STORAGE_PESSOAS, pessoas);
+      renderizarPessoas();
+      renderizarSelectsCargos();
+    });
+    li.appendChild(btn);
+    elListaPessoas.appendChild(li);
+  });
+}
+
+const OPCOES_LATERAL = ["Rayuri", "André", "Samuel", "Daurivan", "Luiz"];
+
+function renderizarSelectsCargos(valores = {}) {
+  const selects = [elCargoAbrir, elCargoFechar, elCargoLateral, elCargoFrente];
+  selects.forEach((sel, i) => {
+    const anterior = [valores.abrir, valores.fechar, valores.lateral, valores.frente][i] ?? sel.value;
+    sel.innerHTML = '<option value="">-- Selecionar --</option>';
+    const listaOpcoes = sel === elCargoLateral ? OPCOES_LATERAL : pessoas;
+    listaOpcoes.forEach((p) => {
+      const opt = document.createElement("option");
+      opt.value = p;
+      opt.textContent = p;
+      sel.appendChild(opt);
+    });
+    if (anterior) {
+      if (![...sel.options].some((o) => o.value === anterior) && sel === elCargoFrente) {
+        const optExtra = document.createElement("option");
+        optExtra.value = anterior;
+        optExtra.textContent = anterior;
+        sel.appendChild(optExtra);
+      }
+      if ([...sel.options].some((o) => o.value === anterior)) {
+        sel.value = anterior;
+      }
+    }
+  });
+  if (elCargoAbrir.value) {
+    elCargoFechar.value = elCargoAbrir.value;
+    garantirOpcaoFrente(homemDoCasal(elCargoAbrir.value));
+  }
+}
+
+function homemDoCasal(casalOuNome) {
+  if (!casalOuNome) return "";
+  const partes = casalOuNome.split("/").map((p) => p.trim()).filter(Boolean);
+  return partes[0] || "";
+}
+
+function garantirOpcaoFrente(nomeHomem) {
+  if (!nomeHomem) return;
+  const existenteExato = [...elCargoFrente.options].find(
+    (o) => o.value.toLowerCase() === nomeHomem.toLowerCase()
+  );
+  if (existenteExato) {
+    elCargoFrente.value = existenteExato.value;
+    return;
+  }
+  const opt = document.createElement("option");
+  opt.value = nomeHomem;
+  opt.textContent = nomeHomem;
+  elCargoFrente.appendChild(opt);
+  elCargoFrente.value = nomeHomem;
+}
+
+function aplicarEspelhamentoAbrir() {
+  const casalAbrir = elCargoAbrir.value;
+  if (!casalAbrir) {
+    elCargoFechar.value = "";
+    elCargoFrente.value = "";
+    return;
+  }
+  elCargoFechar.value = casalAbrir;
+  const homem = homemDoCasal(casalAbrir);
+  garantirOpcaoFrente(homem);
+}
+
+function rodizioAutomatico() {
+  if (pessoas.length === 0) {
+    alert("Adicione pelo menos um casal ou pessoa na equipe.");
+    return;
+  }
+  const offset = escalas.length % pessoas.length;
+  const abrir = pessoas[offset % pessoas.length];
+  const fechar = abrir;
+  const lateral = elCargoLateral.value || "";
+  const frente = homemDoCasal(abrir);
+  renderizarSelectsCargos({ abrir, fechar, lateral, frente });
+  garantirOpcaoFrente(frente);
+}
+
+function salvarEscala() {
+  const dataISO = elData.value;
+  const mes = elMes.value;
+  const diaSemana = elDiaSemana.value || "A definir";
+  const abrir = elCargoAbrir.value;
+  const fechar = elCargoFechar.value || abrir;
+  const lateral = elCargoLateral.value;
+  const frente = homemDoCasal(abrir) || elCargoFrente.value;
+
+  if (!dataISO) {
+    alert("Selecione a data do culto ou reunião.");
+    return;
+  }
+  if (!abrir) {
+    alert("Selecione quem vai abrir a igreja.");
+    return;
+  }
+
+  const novaEscala = {
+    id: Date.now(),
+    data: dataISO,
+    dataFormatada: formatarDataBR(dataISO),
+    mes,
+    diaSemana,
+    abrir,
+    fechar,
+    lateral: lateral || "-",
+    frente: frente || "-"
+  };
+
+  escalas.unshift(novaEscala);
+  escalas.sort((a, b) => (b.data || "").localeCompare(a.data || ""));
+  salvarJSON(STORAGE_ESCALAS, escalas);
+  if (elMesExportar) elMesExportar.value = mes;
+  renderizarHistorico();
+  atualizarEstadoBotaoExportacao();
+}
+
+function escaparHTML(str) {
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function renderizarHistorico() {
+  elHistorico.innerHTML = "";
+  if (escalas.length === 0) {
+    elHistorico.innerHTML = '<div class="item-escala">Nenhuma escala salva ainda.</div>';
+    return;
+  }
+
+  escalas.forEach((item) => {
+    const div = document.createElement("div");
+    div.className = "item-escala";
+
+    const topo = document.createElement("div");
+    topo.className = "topo-item";
+    topo.innerHTML = `<span>${escaparHTML(item.dataFormatada || formatarDataBR(item.data))} • ${escaparHTML(item.diaSemana || "")} (${escaparHTML(item.mes || "")})</span>`;
+
+    const btnExcluir = document.createElement("button");
+    btnExcluir.type = "button";
+    btnExcluir.textContent = "Excluir";
+    btnExcluir.addEventListener("click", () => {
+      escalas = escalas.filter((e) => e.id !== item.id);
+      salvarJSON(STORAGE_ESCALAS, escalas);
+      renderizarHistorico();
+      atualizarEstadoBotaoExportacao();
+    });
+
+    topo.appendChild(btnExcluir);
+    div.appendChild(topo);
+
+    const linhas = [
+      ["Abrir", item.abrir],
+      ["Fechar", item.fechar],
+      ["Lateral", item.lateral],
+      ["Frente", item.frente]
+    ];
+
+    linhas.forEach(([rotulo, valor]) => {
+      const linha = document.createElement("div");
+      linha.innerHTML = `<strong>${rotulo}:</strong> ${escaparHTML(valor || "-")}`;
+      div.appendChild(linha);
+    });
+
+    elHistorico.appendChild(div);
+  });
+}
+
+async function carregarLogoCanvas(caminhos) {
+  const isFileProtocol = window.location.protocol === "file:";
+  for (const src of caminhos) {
+    const img = await new Promise((resolve) => {
+      const el = new Image();
+      if (!isFileProtocol) {
+        el.crossOrigin = "anonymous";
+      }
+      el.onload = () => resolve(el);
+      el.onerror = () => resolve(null);
+      el.src = encodeURI(src);
+    });
+    if (img) return img;
+  }
+  return null;
+}
+
+function desenharMarcaDaguaCanvas(ctx, img, largura, altura) {
+  if (!img) return;
+  ctx.save();
+  ctx.globalAlpha = 0.34;
+  const maxDim = Math.min(largura * 0.65, altura * 0.45);
+  const ratio = img.width / img.height || 1;
+  const w = ratio >= 1 ? maxDim : maxDim * ratio;
+  const h = ratio >= 1 ? maxDim / ratio : maxDim;
+  ctx.drawImage(img, (largura - w) / 2, (altura - h) / 2, w, h);
+  ctx.restore();
+}
+
+function desenharLogoCabecalho(ctx, img, largura) {
+  if (!img) return;
+  ctx.save();
+  const maxH = 110;
+  const ratio = img.width / img.height || 1;
+  const h = maxH;
+  const w = h * ratio;
+  const x = (largura - w) / 2;
+  const y = 38;
+
+  ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+  ctx.beginPath();
+  ctx.roundRect(x - 18, y - 10, w + 36, h + 20, 18);
+  ctx.fill();
+
+  ctx.drawImage(img, x, y, w, h);
+  ctx.restore();
+}
+
+async function baixarFotoEscalaMensal() {
+  const mesSelecionado = (elMesExportar && elMesExportar.value) || elMes.value || "Janeiro";
+  const escalasDoMes = escalas
+    .filter((item) => item.mes === mesSelecionado)
+    .sort((a, b) => (a.data || "").localeCompare(b.data || ""));
+
+  if (escalasDoMes.length === 0) {
+    alert(`Não há escalas salvas para ${mesSelecionado}.`);
+    return;
+  }
+
+  const largura = 1080;
+  const alturaCard = 154;
+  const gap = 18;
+  const topoOffset = 295;
+  const rodapeAltura = 90;
+  const altura = Math.max(1280, topoOffset + escalasDoMes.length * (alturaCard + gap) + rodapeAltura);
+
+  const canvas = document.createElement("canvas");
+  canvas.width = largura;
+  canvas.height = altura;
+  const ctx = canvas.getContext("2d");
+
+  ctx.fillStyle = "#f6f4ef";
+  ctx.fillRect(0, 0, largura, altura);
+
+  const logo = await carregarLogoCanvas([
+    "logo-ad-bras.png",
+    "Logo elegante A D com Brás_2.png",
+    "Logo elegante A D com Brás.png"
+  ]);
+
+  desenharMarcaDaguaCanvas(ctx, logo, largura, altura);
+
+  ctx.fillStyle = "#1f3a3d";
+  ctx.fillRect(0, 0, largura, 18);
+  ctx.fillStyle = "#9a6b2f";
+  ctx.fillRect(0, 18, largura, 5);
+
+  desenharLogoCabecalho(ctx, logo, largura);
+
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#9a6b2f";
+  ctx.font = "600 20px Inter, system-ui, sans-serif";
+  ctx.fillText("ORGANIZAÇÃO LITÚRGICA • AD TAUBATÉ - SP (BRÁS)", largura / 2, 198);
+
+  ctx.fillStyle = "#1f3a3d";
+  ctx.font = "600 48px Fraunces, Georgia, serif";
+  ctx.fillText(`Escala Mensal — ${mesSelecionado}`, largura / 2, 250);
+
+  ctx.strokeStyle = "rgba(154, 107, 47, 0.45)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(76, 274);
+  ctx.lineTo(largura - 76, 274);
+  ctx.stroke();
+
+  let y = topoOffset;
+  escalasDoMes.forEach((item) => {
+    ctx.fillStyle = "rgba(252, 251, 248, 0.28)";
+    ctx.strokeStyle = "rgba(207, 200, 186, 0.72)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(72, y, largura - 144, alturaCard, 18);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#1f3a3d";
+    ctx.fillRect(72, y, 10, alturaCard);
+
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#1f3a3d";
+    ctx.font = "600 26px Inter, system-ui, sans-serif";
+    ctx.fillText(
+      `${item.dataFormatada || formatarDataBR(item.data)} • ${item.diaSemana || ""}`,
+      106,
+      y + 42
+    );
+
+    ctx.fillStyle = "#2b3332";
+    ctx.font = "500 23px Inter, system-ui, sans-serif";
+    ctx.fillText(`Abrir: ${item.abrir || "-"}   |   Fechar: ${item.fechar || "-"}`, 106, y + 84);
+    ctx.fillText(`Lateral: ${item.lateral || "-"}   |   Frente: ${item.frente || "-"}`, 106, y + 122);
+
+    y += alturaCard + gap;
+  });
+
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#5f6967";
+  ctx.font = "500 20px Inter, system-ui, sans-serif";
+  ctx.fillText(`Total de cultos/reuniões: ${escalasDoMes.length} • Escala da Igreja`, largura / 2, altura - 38);
+
+  try {
+    const link = document.createElement("a");
+    link.download = `escala-${mesSelecionado.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")}.png`;
+    link.href = canvas.toDataURL("image/png");
+    link.click();
+  } catch {
+    alert("Não foi possível exportar a imagem diretamente por restrição do navegador. Abra o projeto via Live Server (http://localhost) para baixar o PNG.");
+  }
+}
+
+elFormPessoa.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const nome = elNomePessoa.value.trim();
+  if (!nome) return;
+  if (!pessoas.includes(nome)) {
+    pessoas.push(nome);
+    salvarJSON(STORAGE_PESSOAS, pessoas);
+    renderizarPessoas();
+    renderizarSelectsCargos();
+  }
+  elNomePessoa.value = "";
+  elNomePessoa.focus();
+});
+
+elData.addEventListener("change", atualizarDiaPelaData);
+elCargoAbrir.addEventListener("change", aplicarEspelhamentoAbrir);
+elCargoFechar.addEventListener("change", () => {
+  if (elCargoAbrir.value) {
+    elCargoFechar.value = elCargoAbrir.value;
+  }
+});
+elCargoFrente.addEventListener("change", () => {
+  if (elCargoAbrir.value) {
+    garantirOpcaoFrente(homemDoCasal(elCargoAbrir.value));
+  }
+});
+elBtnRodizio.addEventListener("click", rodizioAutomatico);
+elBtnSalvarEscala.addEventListener("click", salvarEscala);
+if (elBtnBaixarEscalaMes) {
+  elBtnBaixarEscalaMes.addEventListener("click", baixarFotoEscalaMensal);
+}
+
+function atualizarEstadoBotaoExportacao() {
+  if (!elBtnBaixarEscalaMes || !elMesExportar) return;
+  const mesSel = elMesExportar.value || elMes.value || "Janeiro";
+  const qtd = escalas.filter((item) => item.mes === mesSel).length;
+  elBtnBaixarEscalaMes.textContent =
+    qtd > 0 ? `Baixar Foto da Escala (${qtd})` : "Baixar Foto da Escala";
+}
+
+if (elMesExportar) {
+  elMesExportar.addEventListener("change", atualizarEstadoBotaoExportacao);
+}
+
+renderizarMesesExportacao();
+renderizarPessoas();
+renderizarSelectsCargos();
+renderizarHistorico();
+atualizarEstadoBotaoExportacao();

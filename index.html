@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Escala da Igreja — AD Taubaté - SP (Brás)</title>
+  <link id="favicon" rel="icon" type="image/png" href="logo-ad-bras.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="marca-dagua" id="marcaDagua" aria-hidden="true">
+    <img
+      id="marcaDaguaImg"
+      src="logo-ad-bras.png"
+      alt=""
+      class="marca-dagua-img"
+    />
+  </div>
+
+  <header class="topo">
+    <div class="topo-interno">
+      <span class="selo">Organização Litúrgica</span>
+      <h1>Escala da Igreja</h1>
+      <p>Abertura, fechamento, lateral e frente com clareza no dia a dia</p>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Bloco de Data -->
+    <section class="card">
+      <div class="cabecalho-card">
+        <div>
+          <span class="eyebrow">01 • Cronograma</span>
+          <h2>Data do Culto ou Reunião</h2>
+        </div>
+      </div>
+
+      <div class="grid-data">
+        <div class="campo">
+          <label for="mes">Mês</label>
+          <select id="mes">
+            <option>Janeiro</option>
+            <option>Fevereiro</option>
+            <option>Março</option>
+            <option>Abril</option>
+            <option>Maio</option>
+            <option>Junho</option>
+            <option>Julho</option>
+            <option>Agosto</option>
+            <option>Setembro</option>
+            <option>Outubro</option>
+            <option>Novembro</option>
+            <option>Dezembro</option>
+          </select>
+        </div>
+
+        <div class="campo">
+          <label for="data">Data</label>
+          <input type="date" id="data" />
+        </div>
+
+        <div class="campo">
+          <label for="diaSemana">Dia</label>
+          <input type="text" id="diaSemana" readonly placeholder="Automático pela data" />
+        </div>
+      </div>
+    </section>
+
+    <!-- Bloco de Cadastro da Equipe -->
+    <section class="card">
+      <div class="cabecalho-card">
+        <div>
+          <span class="eyebrow">02 • Casais &amp; Apoio</span>
+          <h2>Equipe Disponível</h2>
+        </div>
+      </div>
+
+      <form id="formPessoa" class="linha-form">
+        <input type="text" id="nomePessoa" placeholder="Ex.: João/Maria" required />
+        <button type="submit" class="btn-primario">Adicionar</button>
+      </form>
+      <ul id="listaPessoas" class="lista-pessoas"></ul>
+    </section>
+
+    <!-- Bloco de Cargos -->
+    <section class="card card-destaque">
+      <div class="cabecalho-card">
+        <div>
+          <span class="eyebrow">03 • Distribuição</span>
+          <h2>Cargos do Dia</h2>
+        </div>
+        <button id="btnRodizio" class="btn-secundario" type="button">
+          Rodízio Automático
+        </button>
+      </div>
+
+      <div class="grid-cargos">
+        <div class="campo">
+          <label for="cargoAbrir">Abrir a igreja</label>
+          <select id="cargoAbrir"></select>
+        </div>
+
+        <div class="campo">
+          <label for="cargoFechar">Fechar a igreja</label>
+          <select id="cargoFechar"></select>
+        </div>
+
+        <div class="campo">
+          <label for="cargoLateral">Lateral</label>
+          <select id="cargoLateral"></select>
+        </div>
+
+        <div class="campo">
+          <label for="cargoFrente">Frente</label>
+          <select id="cargoFrente"></select>
+        </div>
+      </div>
+
+      <button id="btnSalvarEscala" class="btn-primario largura-total" type="button">
+        Salvar Escala
+      </button>
+    </section>
+
+    <!-- Histórico Salvo -->
+    <section class="card">
+      <div class="cabecalho-card">
+        <div>
+          <span class="eyebrow">04 • Registro</span>
+          <h2>Escalas Salvas</h2>
+        </div>
+        <div class="acoes-exportacao">
+          <select id="mesExportar" aria-label="Mês para exportar"></select>
+          <button id="btnBaixarEscalaMes" class="btn-primario" type="button">
+            Baixar Foto da Escala
+          </button>
+        </div>
+      </div>
+      <div id="historicoEscalas" class="historico"></div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      const candidatas = [
+        "logo-ad-bras.png",
+        "Logo elegante A D com Brás_2.png",
+        "Logo elegante A D com Brás.png",
+        "assets/logo-ad-bras.png",
+        "img/logo-ad-bras.png",
+      ];
+      const watermarkImg = document.getElementById("marcaDaguaImg");
+      const favicon = document.getElementById("favicon");
+      const watermarkBox = document.getElementById("marcaDagua");
+      if (!watermarkImg) return;
+
+      let tentativa = 0;
+      watermarkImg.addEventListener("load", () => {
+        if (favicon) favicon.href = watermarkImg.currentSrc || watermarkImg.src;
+      });
+
+      watermarkImg.addEventListener("error", () => {
+        tentativa += 1;
+        if (tentativa < candidatas.length) {
+          watermarkImg.src = encodeURI(candidatas[tentativa]);
+        } else if (watermarkBox) {
+          watermarkBox.style.display = "none";
+        }
+      });
+    })();
+  </script>
+  <script src="app.js"></script>
+</body>
+</html>
