@@ -1,5 +1,8 @@
 const STORAGE_PESSOAS = "escala_igreja_pessoas_v1";
 const STORAGE_ESCALAS = "escala_igreja_escalas_v1";
+const STORAGE_MENSAGEM_EXPORT = "escala_igreja_mensagem_export_v1";
+const MENSAGEM_EXPORT_PADRAO =
+  "Por favor chegar 30 min antes do início do culto. Quem não estiver na escala e não poder comparecer por algum motivo.";
 
 const MESES = [
   "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
@@ -26,6 +29,7 @@ const elBtnSalvarEscala = document.getElementById("btnSalvarEscala");
 const elHistorico = document.getElementById("historicoEscalas");
 const elMesExportar = document.getElementById("mesExportar");
 const elBtnBaixarEscalaMes = document.getElementById("btnBaixarEscalaMes");
+const elMensagemExportacao = document.getElementById("mensagemExportacao");
 
 let pessoas = carregarJSON(STORAGE_PESSOAS, [
   "Marcos/Juceli",
@@ -330,6 +334,23 @@ function desenharLogoCabecalho(ctx, img, largura) {
   ctx.restore();
 }
 
+function quebrarLinhasCanvas(ctx, texto, larguraMax) {
+  const palavras = texto.split(/\s+/).filter(Boolean);
+  const linhas = [];
+  let atual = "";
+  palavras.forEach((palavra) => {
+    const teste = atual ? `${atual} ${palavra}` : palavra;
+    if (ctx.measureText(teste).width <= larguraMax) {
+      atual = teste;
+    } else {
+      if (atual) linhas.push(atual);
+      atual = palavra;
+    }
+  });
+  if (atual) linhas.push(atual);
+  return linhas;
+}
+
 async function baixarFotoEscalaMensal() {
   const mesSelecionado = (elMesExportar && elMesExportar.value) || elMes.value || "Janeiro";
   const escalasDoMes = escalas
@@ -345,7 +366,8 @@ async function baixarFotoEscalaMensal() {
   const alturaCard = 154;
   const gap = 18;
   const topoOffset = 295;
-  const rodapeAltura = 90;
+  const mensagemTexto = (elMensagemExportacao ? elMensagemExportacao.value : MENSAGEM_EXPORT_PADRAO).trim();
+  const rodapeAltura = mensagemTexto ? 185 : 90;
   const altura = Math.max(1280, topoOffset + escalasDoMes.length * (alturaCard + gap) + rodapeAltura);
 
   const canvas = document.createElement("canvas");
@@ -417,6 +439,33 @@ async function baixarFotoEscalaMensal() {
     y += alturaCard + gap;
   });
 
+  if (mensagemTexto) {
+    ctx.save();
+    ctx.font = "600 21px Inter, system-ui, sans-serif";
+    const linhasMsg = quebrarLinhasCanvas(ctx, mensagemTexto, largura - 196);
+    const linhaH = 29;
+    const caixaH = Math.max(76, linhasMsg.length * linhaH + 34);
+    const caixaY = altura - 68 - caixaH;
+
+    ctx.fillStyle = "rgba(246, 244, 239, 0.9)";
+    ctx.strokeStyle = "rgba(154, 107, 47, 0.55)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(72, caixaY, largura - 144, caixaH, 16);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#1f3a3d";
+    ctx.textBaseline = "middle";
+    let textY = caixaY + caixaH / 2 - ((linhasMsg.length - 1) * linhaH) / 2;
+    linhasMsg.forEach((linha) => {
+      ctx.fillText(linha, largura / 2, textY);
+      textY += linhaH;
+    });
+    ctx.restore();
+  }
+
   ctx.textAlign = "center";
   ctx.fillStyle = "#5f6967";
   ctx.font = "500 20px Inter, system-ui, sans-serif";
@@ -474,6 +523,14 @@ function atualizarEstadoBotaoExportacao() {
 
 if (elMesExportar) {
   elMesExportar.addEventListener("change", atualizarEstadoBotaoExportacao);
+}
+
+if (elMensagemExportacao) {
+  const msgSalva = localStorage.getItem(STORAGE_MENSAGEM_EXPORT);
+  elMensagemExportacao.value = msgSalva !== null ? msgSalva : MENSAGEM_EXPORT_PADRAO;
+  elMensagemExportacao.addEventListener("input", () => {
+    localStorage.setItem(STORAGE_MENSAGEM_EXPORT, elMensagemExportacao.value);
+  });
 }
 
 renderizarMesesExportacao();

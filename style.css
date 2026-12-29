@@ -192,6 +192,10 @@ body {
   gap: 6px;
 }
 
+.campo-mensagem-exportacao {
+  margin-bottom: 14px;
+}
+
 label {
   font-size: 0.8rem;
   font-weight: 600;
@@ -200,7 +204,8 @@ label {
 }
 
 input,
-select {
+select,
+textarea {
   width: 100%;
   min-height: 44px;
   padding: 10px 13px;
@@ -215,8 +220,14 @@ select {
   transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
 }
 
+textarea {
+  resize: vertical;
+  line-height: 1.4;
+}
+
 input:focus,
-select:focus {
+select:focus,
+textarea:focus {
   outline: none;
   background: rgba(255, 255, 255, 0.85);
   border-color: var(--primaria);
