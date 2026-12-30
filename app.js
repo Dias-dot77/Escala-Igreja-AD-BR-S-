@@ -130,7 +130,7 @@ function renderizarSelectsCargos(valores = {}) {
       sel.appendChild(opt);
     });
     if (anterior) {
-      if (![...sel.options].some((o) => o.value === anterior) && sel === elCargoFrente) {
+      if (![...sel.options].some((o) => o.value === anterior) && sel === elCargoFechar) {
         const optExtra = document.createElement("option");
         optExtra.value = anterior;
         optExtra.textContent = anterior;
@@ -142,8 +142,8 @@ function renderizarSelectsCargos(valores = {}) {
     }
   });
   if (elCargoAbrir.value) {
-    elCargoFechar.value = elCargoAbrir.value;
-    garantirOpcaoFrente(homemDoCasal(elCargoAbrir.value));
+    garantirOpcaoFechar(homemDoCasal(elCargoAbrir.value));
+    elCargoFrente.value = elCargoAbrir.value;
   }
 }
 
@@ -153,20 +153,20 @@ function homemDoCasal(casalOuNome) {
   return partes[0] || "";
 }
 
-function garantirOpcaoFrente(nomeHomem) {
+function garantirOpcaoFechar(nomeHomem) {
   if (!nomeHomem) return;
-  const existenteExato = [...elCargoFrente.options].find(
+  const existenteExato = [...elCargoFechar.options].find(
     (o) => o.value.toLowerCase() === nomeHomem.toLowerCase()
   );
   if (existenteExato) {
-    elCargoFrente.value = existenteExato.value;
+    elCargoFechar.value = existenteExato.value;
     return;
   }
   const opt = document.createElement("option");
   opt.value = nomeHomem;
   opt.textContent = nomeHomem;
-  elCargoFrente.appendChild(opt);
-  elCargoFrente.value = nomeHomem;
+  elCargoFechar.appendChild(opt);
+  elCargoFechar.value = nomeHomem;
 }
 
 function aplicarEspelhamentoAbrir() {
@@ -176,9 +176,9 @@ function aplicarEspelhamentoAbrir() {
     elCargoFrente.value = "";
     return;
   }
-  elCargoFechar.value = casalAbrir;
   const homem = homemDoCasal(casalAbrir);
-  garantirOpcaoFrente(homem);
+  garantirOpcaoFechar(homem);
+  elCargoFrente.value = casalAbrir;
 }
 
 function rodizioAutomatico() {
@@ -188,11 +188,11 @@ function rodizioAutomatico() {
   }
   const offset = escalas.length % pessoas.length;
   const abrir = pessoas[offset % pessoas.length];
-  const fechar = abrir;
+  const fechar = homemDoCasal(abrir);
   const lateral = elCargoLateral.value || "";
-  const frente = homemDoCasal(abrir);
+  const frente = abrir;
   renderizarSelectsCargos({ abrir, fechar, lateral, frente });
-  garantirOpcaoFrente(frente);
+  garantirOpcaoFechar(fechar);
 }
 
 function salvarEscala() {
@@ -200,9 +200,9 @@ function salvarEscala() {
   const mes = elMes.value;
   const diaSemana = elDiaSemana.value || "A definir";
   const abrir = elCargoAbrir.value;
-  const fechar = elCargoFechar.value || abrir;
+  const fechar = homemDoCasal(abrir) || elCargoFechar.value;
   const lateral = elCargoLateral.value;
-  const frente = homemDoCasal(abrir) || elCargoFrente.value;
+  const frente = elCargoFrente.value || abrir;
 
   if (!dataISO) {
     alert("Selecione a data do culto ou reunião.");
@@ -499,12 +499,12 @@ elData.addEventListener("change", atualizarDiaPelaData);
 elCargoAbrir.addEventListener("change", aplicarEspelhamentoAbrir);
 elCargoFechar.addEventListener("change", () => {
   if (elCargoAbrir.value) {
-    elCargoFechar.value = elCargoAbrir.value;
+    garantirOpcaoFechar(homemDoCasal(elCargoAbrir.value));
   }
 });
 elCargoFrente.addEventListener("change", () => {
   if (elCargoAbrir.value) {
-    garantirOpcaoFrente(homemDoCasal(elCargoAbrir.value));
+    elCargoFrente.value = elCargoAbrir.value;
   }
 });
 elBtnRodizio.addEventListener("click", rodizioAutomatico);
