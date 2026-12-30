@@ -125,8 +125,11 @@ function renderizarSelectsCargos(valores = {}) {
     const listaOpcoes = sel === elCargoLateral ? OPCOES_LATERAL : pessoas;
     listaOpcoes.forEach((p) => {
       const opt = document.createElement("option");
-      opt.value = p;
-      opt.textContent = p;
+      opt.value = sel === elCargoAbrir ? homemDoCasal(p) : p;
+      opt.textContent = sel === elCargoAbrir ? homemDoCasal(p) : p;
+      if (sel === elCargoAbrir) {
+        opt.dataset.casal = p;
+      }
       sel.appendChild(opt);
     });
     if (anterior) {
@@ -142,8 +145,10 @@ function renderizarSelectsCargos(valores = {}) {
     }
   });
   if (elCargoAbrir.value) {
-    garantirOpcaoFechar(homemDoCasal(elCargoAbrir.value));
-    elCargoFrente.value = elCargoAbrir.value;
+    const optAbrir = elCargoAbrir.selectedOptions[0];
+    const casalAbrir = (optAbrir && optAbrir.dataset.casal) || elCargoAbrir.value;
+    garantirOpcaoFechar(homemDoCasal(casalAbrir));
+    elCargoFrente.value = casalAbrir;
   }
 }
 
@@ -170,13 +175,14 @@ function garantirOpcaoFechar(nomeHomem) {
 }
 
 function aplicarEspelhamentoAbrir() {
-  const casalAbrir = elCargoAbrir.value;
-  if (!casalAbrir) {
+  const optAbrir = elCargoAbrir.selectedOptions[0];
+  const homem = elCargoAbrir.value;
+  if (!homem) {
     elCargoFechar.value = "";
     elCargoFrente.value = "";
     return;
   }
-  const homem = homemDoCasal(casalAbrir);
+  const casalAbrir = (optAbrir && optAbrir.dataset.casal) || homem;
   garantirOpcaoFechar(homem);
   elCargoFrente.value = casalAbrir;
 }
@@ -187,10 +193,11 @@ function rodizioAutomatico() {
     return;
   }
   const offset = escalas.length % pessoas.length;
-  const abrir = pessoas[offset % pessoas.length];
-  const fechar = homemDoCasal(abrir);
+  const casalAbrir = pessoas[offset % pessoas.length];
+  const abrir = homemDoCasal(casalAbrir);
+  const fechar = abrir;
   const lateral = elCargoLateral.value || "";
-  const frente = abrir;
+  const frente = casalAbrir;
   renderizarSelectsCargos({ abrir, fechar, lateral, frente });
   garantirOpcaoFechar(fechar);
 }
@@ -199,10 +206,12 @@ function salvarEscala() {
   const dataISO = elData.value;
   const mes = elMes.value;
   const diaSemana = elDiaSemana.value || "A definir";
+  const optAbrir = elCargoAbrir.selectedOptions[0];
   const abrir = elCargoAbrir.value;
-  const fechar = homemDoCasal(abrir) || elCargoFechar.value;
+  const casalAbrir = (optAbrir && optAbrir.dataset.casal) || abrir;
+  const fechar = homemDoCasal(casalAbrir) || elCargoFechar.value;
   const lateral = elCargoLateral.value;
-  const frente = elCargoFrente.value || abrir;
+  const frente = elCargoFrente.value || casalAbrir;
 
   if (!dataISO) {
     alert("Selecione a data do culto ou reunião.");
@@ -499,12 +508,14 @@ elData.addEventListener("change", atualizarDiaPelaData);
 elCargoAbrir.addEventListener("change", aplicarEspelhamentoAbrir);
 elCargoFechar.addEventListener("change", () => {
   if (elCargoAbrir.value) {
-    garantirOpcaoFechar(homemDoCasal(elCargoAbrir.value));
+    garantirOpcaoFechar(elCargoAbrir.value);
   }
 });
 elCargoFrente.addEventListener("change", () => {
   if (elCargoAbrir.value) {
-    elCargoFrente.value = elCargoAbrir.value;
+    const optAbrir = elCargoAbrir.selectedOptions[0];
+    const casalAbrir = (optAbrir && optAbrir.dataset.casal) || elCargoAbrir.value;
+    elCargoFrente.value = casalAbrir;
   }
 });
 elBtnRodizio.addEventListener("click", rodizioAutomatico);
