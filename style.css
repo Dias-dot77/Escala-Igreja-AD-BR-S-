@@ -373,3 +373,60 @@ button:active {
 .item-escala button:hover {
   background: rgba(158, 42, 43, 0.08);
 }
+
+.acoes-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.item-escala .btn-editar-item {
+  color: var(--primaria);
+}
+
+.item-escala .btn-editar-item:hover {
+  background: rgba(31, 58, 61, 0.08);
+}
+
+.form-edicao-escala {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.grid-edicao-escala {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+
+@media (min-width: 520px) {
+  .grid-edicao-escala {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.acoes-edicao-escala {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+.btn-salvar-edicao {
+  min-height: 36px;
+  padding: 6px 12px;
+  background: var(--primaria);
+  color: #f8f6f1;
+  font-size: 0.84rem;
+}
+
+.btn-cancelar-edicao {
+  min-height: 36px;
+  padding: 6px 12px;
+  background: rgba(243, 236, 225, 0.72);
+  color: var(--texto-suave);
+  border: 1px solid rgba(207, 200, 186, 0.85);
+  font-size: 0.84rem;
+}
