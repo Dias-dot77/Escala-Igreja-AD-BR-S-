@@ -1,6 +1,7 @@
 const STORAGE_PESSOAS = "escala_igreja_pessoas_v1";
 const STORAGE_ESCALAS = "escala_igreja_escalas_v1";
 const STORAGE_MENSAGEM_EXPORT = "escala_igreja_mensagem_export_v1";
+const STORAGE_SANTA_CEIA = "escala_igreja_santa_ceia_v1";
 const MENSAGEM_EXPORT_PADRAO =
   "Por favor chegar 30 min antes do início do culto. Quem não estiver na escala e não poder comparecer por algum motivo.";
 
@@ -31,6 +32,19 @@ const elMesExportar = document.getElementById("mesExportar");
 const elBtnBaixarEscalaMes = document.getElementById("btnBaixarEscalaMes");
 const elMensagemExportacao = document.getElementById("mensagemExportacao");
 
+const elMesCeia = document.getElementById("mesCeia");
+const elAnoCeia = document.getElementById("anoCeia");
+const elDataCeia = document.getElementById("dataCeia");
+const elCeiaAbrir = document.getElementById("ceiaAbrir");
+const elCeiaFechar = document.getElementById("ceiaFechar");
+const elCeiaLateral = document.getElementById("ceiaLateral");
+const elCeiaFrente = document.getElementById("ceiaFrente");
+const elCeiaServir1 = document.getElementById("ceiaServir1");
+const elCeiaServir2 = document.getElementById("ceiaServir2");
+const elMensagemCeia = document.getElementById("mensagemCeia");
+const elBtnSalvarCeia = document.getElementById("btnSalvarCeia");
+const elBtnBaixarCeia = document.getElementById("btnBaixarCeia");
+
 let pessoas = carregarJSON(STORAGE_PESSOAS, [
   "Marcos/Juceli",
   "Daurivan/Naty",
@@ -39,6 +53,7 @@ let pessoas = carregarJSON(STORAGE_PESSOAS, [
 ]);
 
 let escalas = carregarJSON(STORAGE_ESCALAS, []);
+let santaCeias = carregarJSON(STORAGE_SANTA_CEIA, {});
 
 function carregarJSON(chave, padrao) {
   try {
@@ -109,6 +124,7 @@ function renderizarPessoas() {
       salvarJSON(STORAGE_PESSOAS, pessoas);
       renderizarPessoas();
       renderizarSelectsCargos();
+      renderizarSelectsCeia();
     });
     li.appendChild(btn);
     elListaPessoas.appendChild(li);
@@ -263,7 +279,8 @@ function renderizarHistorico() {
 
     const topo = document.createElement("div");
     topo.className = "topo-item";
-    topo.innerHTML = `<span>${escaparHTML(item.dataFormatada || formatarDataBR(item.data))} • ${escaparHTML(item.diaSemana || "")} (${escaparHTML(item.mes || "")})</span>`;
+    const sufixoCeia = item.tipo === "Santa Ceia" ? " • Santa Ceia (3º Domingo)" : "";
+    topo.innerHTML = `<span>${escaparHTML(item.dataFormatada || formatarDataBR(item.data))} • ${escaparHTML(item.diaSemana || "")}${sufixoCeia} (${escaparHTML(item.mes || "")})</span>`;
 
     const btnExcluir = document.createElement("button");
     btnExcluir.type = "button";
@@ -284,6 +301,10 @@ function renderizarHistorico() {
       ["Lateral", item.lateral],
       ["Frente", item.frente]
     ];
+    if (item.tipo === "Santa Ceia") {
+      linhas.push(["Servir a Ceia (1)", item.servir1]);
+      linhas.push(["Servir a Ceia (2)", item.servir2]);
+    }
 
     linhas.forEach(([rotulo, valor]) => {
       const linha = document.createElement("div");
@@ -377,7 +398,23 @@ async function baixarFotoEscalaMensal() {
   const topoOffset = 295;
   const mensagemTexto = (elMensagemExportacao ? elMensagemExportacao.value : MENSAGEM_EXPORT_PADRAO).trim();
   const rodapeAltura = mensagemTexto ? 185 : 90;
-  const altura = Math.max(1280, topoOffset + escalasDoMes.length * (alturaCard + gap) + rodapeAltura);
+
+  // Medição prévia da altura de cada card (Santa Ceia tem Servir 1/2 e mensagem própria)
+  const tempCanvas = document.createElement("canvas");
+  const tempCtx = tempCanvas.getContext("2d");
+  tempCtx.font = "500 20px Inter, system-ui, sans-serif";
+  const alturasCards = escalasDoMes.map((item) => {
+    if (item.tipo !== "Santa Ceia") return alturaCard;
+    let h = 194; // espaço extra para Servir a Ceia (1) e (2)
+    const msgCeia = (item.mensagem || "").trim();
+    if (msgCeia) {
+      const linhasCeia = quebrarLinhasCanvas(tempCtx, msgCeia, largura - 210);
+      h += 18 + linhasCeia.length * 26;
+    }
+    return h;
+  });
+  const totalAlturaCards = alturasCards.reduce((acc, h) => acc + h + gap, 0);
+  const altura = Math.max(1280, topoOffset + totalAlturaCards + rodapeAltura);
 
   const canvas = document.createElement("canvas");
   canvas.width = largura;
@@ -419,23 +456,27 @@ async function baixarFotoEscalaMensal() {
   ctx.stroke();
 
   let y = topoOffset;
-  escalasDoMes.forEach((item) => {
+  escalasDoMes.forEach((item, idx) => {
+    const hCard = alturasCards[idx] || alturaCard;
+    const isCeia = item.tipo === "Santa Ceia";
+    const sufixoCeia = isCeia ? " • Santa Ceia (3º Domingo)" : "";
+
     ctx.fillStyle = "rgba(252, 251, 248, 0.28)";
-    ctx.strokeStyle = "rgba(207, 200, 186, 0.72)";
+    ctx.strokeStyle = isCeia ? "rgba(154, 107, 47, 0.72)" : "rgba(207, 200, 186, 0.72)";
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.roundRect(72, y, largura - 144, alturaCard, 18);
+    ctx.roundRect(72, y, largura - 144, hCard, 18);
     ctx.fill();
     ctx.stroke();
 
     ctx.fillStyle = "#1f3a3d";
-    ctx.fillRect(72, y, 10, alturaCard);
+    ctx.fillRect(72, y, 10, hCard);
 
     ctx.textAlign = "left";
     ctx.fillStyle = "#1f3a3d";
     ctx.font = "600 26px Inter, system-ui, sans-serif";
     ctx.fillText(
-      `${item.dataFormatada || formatarDataBR(item.data)} • ${item.diaSemana || ""}`,
+      `${item.dataFormatada || formatarDataBR(item.data)} • ${item.diaSemana || ""}${sufixoCeia}`,
       106,
       y + 42
     );
@@ -445,7 +486,26 @@ async function baixarFotoEscalaMensal() {
     ctx.fillText(`Abrir: ${item.abrir || "-"}   |   Fechar: ${item.fechar || "-"}`, 106, y + 84);
     ctx.fillText(`Lateral: ${item.lateral || "-"}   |   Frente: ${item.frente || "-"}`, 106, y + 122);
 
-    y += alturaCard + gap;
+    if (isCeia) {
+      ctx.fillText(
+        `Servir a Ceia (1): ${item.servir1 || "-"}   |   Servir a Ceia (2): ${item.servir2 || "-"}`,
+        106,
+        y + 160
+      );
+      const msgCeia = (item.mensagem || "").trim();
+      if (msgCeia) {
+        ctx.font = "500 20px Inter, system-ui, sans-serif";
+        ctx.fillStyle = "#5f6967";
+        const linhasCeia = quebrarLinhasCanvas(ctx, msgCeia, largura - 210);
+        let msgY = y + 196;
+        linhasCeia.forEach((linha) => {
+          ctx.fillText(linha, 106, msgY);
+          msgY += 26;
+        });
+      }
+    }
+
+    y += hCard + gap;
   });
 
   if (mensagemTexto) {
@@ -490,6 +550,345 @@ async function baixarFotoEscalaMensal() {
   }
 }
 
+/* ====== SANTA CEIA (3º DOMINGO DO MÊS) ====== */
+function calcularTerceiroDomingo(ano, mesIndex) {
+  const primeiroDia = new Date(ano, mesIndex, 1);
+  const diaSemana = primeiroDia.getDay();
+  const primeiroDomingo = diaSemana === 0 ? 1 : 1 + (7 - diaSemana);
+  const terceiroDomingo = primeiroDomingo + 14;
+  const dd = String(terceiroDomingo).padStart(2, "0");
+  const mm = String(mesIndex + 1).padStart(2, "0");
+  return `${dd}/${mm}/${ano}`;
+}
+
+function chaveCeiaAtual() {
+  const ano = elAnoCeia ? Number(elAnoCeia.value) || new Date().getFullYear() : new Date().getFullYear();
+  const mes = elMesCeia ? elMesCeia.value : MESES[new Date().getMonth()];
+  return `${ano}-${mes}`;
+}
+
+function renderizarMesesCeia() {
+  if (!elMesCeia) return;
+  const atual = elMesCeia.value || MESES[new Date().getMonth()];
+  elMesCeia.innerHTML = "";
+  MESES.forEach((m) => {
+    const opt = document.createElement("option");
+    opt.value = m;
+    opt.textContent = m;
+    elMesCeia.appendChild(opt);
+  });
+  elMesCeia.value = MESES.includes(atual) ? atual : MESES[0];
+  if (elAnoCeia && !elAnoCeia.value) {
+    elAnoCeia.value = new Date().getFullYear();
+  }
+}
+
+function listarNomesSeparados(lista) {
+  const unicos = [];
+  lista.forEach((item) => {
+    String(item)
+      .split("/")
+      .map((p) => p.trim())
+      .filter(Boolean)
+      .forEach((nome) => {
+        if (!unicos.some((u) => u.toLowerCase() === nome.toLowerCase())) {
+          unicos.push(nome);
+        }
+      });
+  });
+  return unicos;
+}
+
+function garantirOpcaoCeiaFechar(nomeHomem) {
+  if (!elCeiaFechar || !nomeHomem) return;
+  const existente = [...elCeiaFechar.options].find(
+    (o) => o.value.toLowerCase() === nomeHomem.toLowerCase()
+  );
+  if (existente) {
+    elCeiaFechar.value = existente.value;
+    return;
+  }
+  const opt = document.createElement("option");
+  opt.value = nomeHomem;
+  opt.textContent = nomeHomem;
+  elCeiaFechar.appendChild(opt);
+  elCeiaFechar.value = nomeHomem;
+}
+
+function aplicarEspelhamentoCeiaAbrir() {
+  if (!elCeiaAbrir || !elCeiaFechar || !elCeiaFrente) return;
+  const optAbrir = elCeiaAbrir.selectedOptions[0];
+  const homem = elCeiaAbrir.value;
+  if (!homem) {
+    elCeiaFechar.value = "";
+    elCeiaFrente.value = "";
+    return;
+  }
+  const casalAbrir = (optAbrir && optAbrir.dataset.casal) || homem;
+  garantirOpcaoCeiaFechar(homem);
+  elCeiaFrente.value = casalAbrir;
+}
+
+function renderizarSelectsCeia() {
+  const selects = [elCeiaAbrir, elCeiaFechar, elCeiaLateral, elCeiaFrente, elCeiaServir1, elCeiaServir2];
+  const nomesSeparados = listarNomesSeparados(pessoas);
+  selects.forEach((sel) => {
+    if (!sel) return;
+    const anterior = sel.value;
+    sel.innerHTML = '<option value="">-- Selecionar --</option>';
+    if (sel === elCeiaLateral) {
+      OPCOES_LATERAL.forEach((p) => {
+        const opt = document.createElement("option");
+        opt.value = p;
+        opt.textContent = p;
+        sel.appendChild(opt);
+      });
+    } else if (sel === elCeiaServir1 || sel === elCeiaServir2) {
+      nomesSeparados.forEach((nome) => {
+        const opt = document.createElement("option");
+        opt.value = nome;
+        opt.textContent = nome;
+        sel.appendChild(opt);
+      });
+    } else {
+      pessoas.forEach((p) => {
+        const opt = document.createElement("option");
+        opt.value = sel === elCeiaAbrir ? homemDoCasal(p) : p;
+        opt.textContent = sel === elCeiaAbrir ? homemDoCasal(p) : p;
+        if (sel === elCeiaAbrir) {
+          opt.dataset.casal = p;
+        }
+        sel.appendChild(opt);
+      });
+    }
+    if (anterior) {
+      if (![...sel.options].some((o) => o.value === anterior) && sel === elCeiaFechar) {
+        const optExtra = document.createElement("option");
+        optExtra.value = anterior;
+        optExtra.textContent = anterior;
+        sel.appendChild(optExtra);
+      }
+      if ([...sel.options].some((o) => o.value === anterior)) {
+        sel.value = anterior;
+      }
+    }
+  });
+}
+
+function carregarSantaCeiaDoMes() {
+  if (!elMesCeia || !elAnoCeia || !elDataCeia) return;
+  const mesNome = elMesCeia.value || MESES[new Date().getMonth()];
+  const mesIndex = Math.max(0, MESES.indexOf(mesNome));
+  const ano = Number(elAnoCeia.value) || new Date().getFullYear();
+  elDataCeia.value = calcularTerceiroDomingo(ano, mesIndex);
+
+  const registro = santaCeias[chaveCeiaAtual()] || {};
+  renderizarSelectsCeia();
+  if (elCeiaAbrir) elCeiaAbrir.value = registro.abrir || "";
+  if (elCeiaFechar) {
+    if (registro.fechar) garantirOpcaoCeiaFechar(registro.fechar);
+    else elCeiaFechar.value = "";
+  }
+  if (elCeiaLateral) elCeiaLateral.value = registro.lateral || "";
+  if (elCeiaFrente) elCeiaFrente.value = registro.frente || "";
+  if (elCeiaAbrir && elCeiaAbrir.value) {
+    aplicarEspelhamentoCeiaAbrir();
+  }
+  if (elCeiaServir1) elCeiaServir1.value = registro.servir1 || "";
+  if (elCeiaServir2) elCeiaServir2.value = registro.servir2 || "";
+  if (elMensagemCeia) elMensagemCeia.value = registro.mensagem || "";
+}
+
+function salvarSantaCeia() {
+  const chave = chaveCeiaAtual();
+  const dataBR = elDataCeia ? elDataCeia.value : "";
+  const mes = elMesCeia ? elMesCeia.value : "";
+  const ano = elAnoCeia ? elAnoCeia.value : "";
+  const optCeiaAbrir = elCeiaAbrir && elCeiaAbrir.selectedOptions[0];
+  const abrir = elCeiaAbrir ? elCeiaAbrir.value : "";
+  const casalCeiaAbrir = (optCeiaAbrir && optCeiaAbrir.dataset.casal) || abrir;
+  const fechar = homemDoCasal(casalCeiaAbrir) || (elCeiaFechar ? elCeiaFechar.value : "");
+  const lateral = elCeiaLateral ? elCeiaLateral.value : "";
+  const frente = (elCeiaFrente ? elCeiaFrente.value : "") || casalCeiaAbrir;
+  const servir1 = elCeiaServir1 ? elCeiaServir1.value : "";
+  const servir2 = elCeiaServir2 ? elCeiaServir2.value : "";
+  const mensagem = elMensagemCeia ? elMensagemCeia.value.trim() : "";
+
+  santaCeias[chave] = {
+    data: dataBR,
+    mes,
+    ano,
+    abrir,
+    fechar,
+    lateral,
+    frente,
+    servir1,
+    servir2,
+    mensagem
+  };
+  salvarJSON(STORAGE_SANTA_CEIA, santaCeias);
+
+  // Converte dd/mm/aaaa para yyyy-mm-dd para ordenar corretamente nas Escalas Salvas
+  let dataISO = dataBR;
+  if (dataBR && dataBR.includes("/")) {
+    const [d, m, a] = dataBR.split("/");
+    dataISO = `${a}-${m}-${d}`;
+  }
+
+  const registroEscala = {
+    id: `ceia-${chave}`,
+    tipo: "Santa Ceia",
+    data: dataISO,
+    dataFormatada: dataBR,
+    mes,
+    diaSemana: "Domingo",
+    abrir: abrir || "-",
+    fechar: fechar || "-",
+    lateral: lateral || "-",
+    frente: frente || "-",
+    servir1: servir1 || "-",
+    servir2: servir2 || "-",
+    mensagem: mensagem || ""
+  };
+
+  const idxExistente = escalas.findIndex((e) => e.id === registroEscala.id);
+  if (idxExistente >= 0) {
+    escalas[idxExistente] = registroEscala;
+  } else {
+    escalas.unshift(registroEscala);
+  }
+  escalas.sort((a, b) => (b.data || "").localeCompare(a.data || ""));
+  salvarJSON(STORAGE_ESCALAS, escalas);
+  if (elMesExportar) elMesExportar.value = mes;
+  renderizarHistorico();
+  atualizarEstadoBotaoExportacao();
+
+  alert(`Escala da Santa Ceia (${santaCeias[chave].data}) salva e adicionada às Escalas Salvas!`);
+}
+
+async function baixarImagemSantaCeia() {
+  const mesNome = (elMesCeia && elMesCeia.value) || MESES[new Date().getMonth()];
+  const ano = (elAnoCeia && elAnoCeia.value) || new Date().getFullYear();
+  const dataCeia = (elDataCeia && elDataCeia.value) || calcularTerceiroDomingo(Number(ano), Math.max(0, MESES.indexOf(mesNome)));
+  const abrir = (elCeiaAbrir && elCeiaAbrir.value) || "-";
+  const fechar = (elCeiaFechar && elCeiaFechar.value) || "-";
+  const lateral = (elCeiaLateral && elCeiaLateral.value) || "-";
+  const frente = (elCeiaFrente && elCeiaFrente.value) || "-";
+  const servir1 = (elCeiaServir1 && elCeiaServir1.value) || "-";
+  const servir2 = (elCeiaServir2 && elCeiaServir2.value) || "-";
+  const mensagemTexto = (elMensagemCeia ? elMensagemCeia.value : "").trim();
+
+  const largura = 1080;
+  const altura = 1080;
+
+  const canvas = document.createElement("canvas");
+  canvas.width = largura;
+  canvas.height = altura;
+  const ctx = canvas.getContext("2d");
+
+  ctx.fillStyle = "#f6f4ef";
+  ctx.fillRect(0, 0, largura, altura);
+
+  const logo = await carregarLogoCanvas([
+    "logo-ad-bras.png",
+    "Logo elegante A D com Brás_2.png",
+    "Logo elegante A D com Brás.png"
+  ]);
+
+  desenharMarcaDaguaCanvas(ctx, logo, largura, altura);
+
+  ctx.fillStyle = "#1f3a3d";
+  ctx.fillRect(0, 0, largura, 18);
+  ctx.fillStyle = "#9a6b2f";
+  ctx.fillRect(0, 18, largura, 5);
+
+  desenharLogoCabecalho(ctx, logo, largura);
+
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#9a6b2f";
+  ctx.font = "600 20px Inter, system-ui, sans-serif";
+  ctx.fillText("ORGANIZAÇÃO LITÚRGICA • AD TAUBATÉ - SP (BRÁS)", largura / 2, 198);
+
+  ctx.fillStyle = "#1f3a3d";
+  ctx.font = "600 48px Fraunces, Georgia, serif";
+  ctx.fillText(`Santa Ceia — ${mesNome}`, largura / 2, 252);
+
+  ctx.fillStyle = "#9a6b2f";
+  ctx.font = "600 26px Inter, system-ui, sans-serif";
+  ctx.fillText(`${dataCeia} • 3º Domingo`, largura / 2, 298);
+
+  ctx.strokeStyle = "rgba(154, 107, 47, 0.45)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(76, 326);
+  ctx.lineTo(largura - 76, 326);
+  ctx.stroke();
+
+  const cardY = 356;
+  const cardH = 352;
+  ctx.fillStyle = "rgba(252, 251, 248, 0.35)";
+  ctx.strokeStyle = "rgba(207, 200, 186, 0.78)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(72, cardY, largura - 144, cardH, 20);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = "#1f3a3d";
+  ctx.fillRect(72, cardY, 12, cardH);
+
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#2b3332";
+  ctx.font = "600 28px Inter, system-ui, sans-serif";
+  ctx.fillText(`Abrir a igreja:    ${abrir}`, 114, cardY + 58);
+  ctx.fillText(`Fechar a igreja:   ${fechar}`, 114, cardY + 112);
+  ctx.fillText(`Lateral:           ${lateral}`, 114, cardY + 166);
+  ctx.fillText(`Frente:            ${frente}`, 114, cardY + 220);
+  ctx.fillText(`Servir a Ceia (1): ${servir1}`, 114, cardY + 274);
+  ctx.fillText(`Servir a Ceia (2): ${servir2}`, 114, cardY + 328);
+
+  if (mensagemTexto) {
+    ctx.save();
+    ctx.font = "600 22px Inter, system-ui, sans-serif";
+    const linhasMsg = quebrarLinhasCanvas(ctx, mensagemTexto, largura - 196);
+    const linhaH = 30;
+    const caixaH = Math.max(90, linhasMsg.length * linhaH + 40);
+    const caixaY = 720;
+
+    ctx.fillStyle = "rgba(246, 244, 239, 0.9)";
+    ctx.strokeStyle = "rgba(154, 107, 47, 0.55)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(72, caixaY, largura - 144, caixaH, 16);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#1f3a3d";
+    ctx.textBaseline = "middle";
+    let textY = caixaY + caixaH / 2 - ((linhasMsg.length - 1) * linhaH) / 2;
+    linhasMsg.forEach((linha) => {
+      ctx.fillText(linha, largura / 2, textY);
+      textY += linhaH;
+    });
+    ctx.restore();
+  }
+
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#5f6967";
+  ctx.font = "500 20px Inter, system-ui, sans-serif";
+  ctx.fillText(`Santa Ceia • ${mesNome}/${ano} • Escala da Igreja`, largura / 2, altura - 42);
+
+  try {
+    const link = document.createElement("a");
+    link.download = `santa-ceia-${mesNome.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")}-${ano}.png`;
+    link.href = canvas.toDataURL("image/png");
+    link.click();
+  } catch {
+    alert("Não foi possível exportar a imagem diretamente por restrição do navegador. Abra o projeto via Live Server (http://localhost) para baixar o PNG.");
+  }
+}
+
 elFormPessoa.addEventListener("submit", (e) => {
   e.preventDefault();
   const nome = elNomePessoa.value.trim();
@@ -499,6 +898,7 @@ elFormPessoa.addEventListener("submit", (e) => {
     salvarJSON(STORAGE_PESSOAS, pessoas);
     renderizarPessoas();
     renderizarSelectsCargos();
+    renderizarSelectsCeia();
   }
   elNomePessoa.value = "";
   elNomePessoa.focus();
@@ -522,6 +922,37 @@ elBtnRodizio.addEventListener("click", rodizioAutomatico);
 elBtnSalvarEscala.addEventListener("click", salvarEscala);
 if (elBtnBaixarEscalaMes) {
   elBtnBaixarEscalaMes.addEventListener("click", baixarFotoEscalaMensal);
+}
+if (elMesCeia) {
+  elMesCeia.addEventListener("change", carregarSantaCeiaDoMes);
+}
+if (elAnoCeia) {
+  elAnoCeia.addEventListener("change", carregarSantaCeiaDoMes);
+}
+if (elCeiaAbrir) {
+  elCeiaAbrir.addEventListener("change", aplicarEspelhamentoCeiaAbrir);
+}
+if (elCeiaFechar) {
+  elCeiaFechar.addEventListener("change", () => {
+    if (elCeiaAbrir && elCeiaAbrir.value) {
+      garantirOpcaoCeiaFechar(elCeiaAbrir.value);
+    }
+  });
+}
+if (elCeiaFrente) {
+  elCeiaFrente.addEventListener("change", () => {
+    if (elCeiaAbrir && elCeiaAbrir.value) {
+      const optAbrir = elCeiaAbrir.selectedOptions[0];
+      const casalAbrir = (optAbrir && optAbrir.dataset.casal) || elCeiaAbrir.value;
+      elCeiaFrente.value = casalAbrir;
+    }
+  });
+}
+if (elBtnSalvarCeia) {
+  elBtnSalvarCeia.addEventListener("click", salvarSantaCeia);
+}
+if (elBtnBaixarCeia) {
+  elBtnBaixarCeia.addEventListener("click", baixarImagemSantaCeia);
 }
 
 function atualizarEstadoBotaoExportacao() {
@@ -549,3 +980,5 @@ renderizarPessoas();
 renderizarSelectsCargos();
 renderizarHistorico();
 atualizarEstadoBotaoExportacao();
+renderizarMesesCeia();
+carregarSantaCeiaDoMes();

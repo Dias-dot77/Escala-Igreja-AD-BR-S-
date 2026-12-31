@@ -147,6 +147,78 @@
       </div>
       <div id="historicoEscalas" class="historico"></div>
     </section>
+
+    <!-- Bloco Santa Ceia (3º Domingo do Mês) -->
+    <section class="card card-destaque" id="secaoSantaCeia">
+      <div class="cabecalho-card">
+        <div>
+          <span class="eyebrow">05 • Santa Ceia</span>
+          <h2>Santa Ceia (3º Domingo do Mês)</h2>
+        </div>
+        <div class="acoes-exportacao">
+          <select id="mesCeia" aria-label="Mês da Santa Ceia"></select>
+          <button id="btnBaixarCeia" class="btn-primario" type="button">
+            Baixar Imagem da Santa Ceia
+          </button>
+        </div>
+      </div>
+
+      <div class="grid-data">
+        <div class="campo">
+          <label for="anoCeia">Ano</label>
+          <input type="number" id="anoCeia" min="2020" max="2100" />
+        </div>
+        <div class="campo">
+          <label for="dataCeia">3º Domingo</label>
+          <input type="text" id="dataCeia" readonly placeholder="Calculado automaticamente" />
+        </div>
+        <div class="campo">
+          <label for="diaSemanaCeia">Dia</label>
+          <input type="text" id="diaSemanaCeia" readonly value="Domingo" />
+        </div>
+      </div>
+
+      <div class="grid-cargos" style="margin-top: 14px;">
+        <div class="campo">
+          <label for="ceiaAbrir">Abrir a igreja</label>
+          <select id="ceiaAbrir"></select>
+        </div>
+
+        <div class="campo">
+          <label for="ceiaFechar">Fechar a igreja</label>
+          <select id="ceiaFechar"></select>
+        </div>
+
+        <div class="campo">
+          <label for="ceiaLateral">Lateral</label>
+          <select id="ceiaLateral"></select>
+        </div>
+
+        <div class="campo">
+          <label for="ceiaFrente">Frente</label>
+          <select id="ceiaFrente"></select>
+        </div>
+
+        <div class="campo">
+          <label for="ceiaServir1">Servir a Ceia (1)</label>
+          <select id="ceiaServir1"></select>
+        </div>
+
+        <div class="campo">
+          <label for="ceiaServir2">Servir a Ceia (2)</label>
+          <select id="ceiaServir2"></select>
+        </div>
+      </div>
+
+      <div class="campo campo-mensagem-exportacao" style="margin-top: 14px;">
+        <label for="mensagemCeia">Mensagem da Santa Ceia</label>
+        <textarea id="mensagemCeia" rows="2" placeholder="Adicione uma mensagem para a escala da Santa Ceia..."></textarea>
+      </div>
+
+      <button id="btnSalvarCeia" class="btn-primario largura-total" type="button" style="margin-top: 4px;">
+        Salvar Santa Ceia
+      </button>
+    </section>
   </main>
 
   <script>
