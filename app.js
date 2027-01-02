@@ -619,172 +619,416 @@ async function baixarFotoEscalaMensal() {
   }
 
   const largura = 1080;
-  const alturaCard = 204;
-  const gap = 26;
-  const topoOffset = 330;
-  const mensagemTexto = (elMensagemExportacao ? elMensagemExportacao.value : MENSAGEM_EXPORT_PADRAO).trim();
-
-  // Medição prévia da altura de cada card (Santa Ceia tem Servir 1/2 e mensagem própria)
-  const tempCanvas = document.createElement("canvas");
-  const tempCtx = tempCanvas.getContext("2d");
-  tempCtx.font = "500 26px Inter, system-ui, sans-serif";
-  const alturasCards = escalasDoMes.map((item) => {
-    if (item.tipo !== "Santa Ceia") return alturaCard;
-    let h = 342; // espaço extra para Servir a Ceia (1), (2) e (3) em duas linhas
-    const msgCeia = (item.mensagem || "").trim();
-    if (msgCeia) {
-      const linhasCeia = quebrarLinhasCanvas(tempCtx, msgCeia, largura - 210);
-      h += 28 + linhasCeia.length * 36;
-    }
-    return h;
-  });
-
-  let rodapeAltura = 114;
-  if (mensagemTexto) {
-    tempCtx.font = "600 28px Inter, system-ui, sans-serif";
-    const linhasRodape = quebrarLinhasCanvas(tempCtx, mensagemTexto, largura - 196);
-    const caixaRodapeH = Math.max(108, linhasRodape.length * 38 + 44);
-    rodapeAltura = caixaRodapeH + 132;
+  const padX = 36;
+  const tableW = largura - padX * 2;
+  const colWidths = [228, 134, 134, 152, 184, 176]; // soma = 1008
+  const colX = [];
+  let accX = padX;
+  for (const w of colWidths) {
+    colX.push(accX);
+    accX += w;
   }
 
-  const totalAlturaCards = alturasCards.reduce((acc, h) => acc + h + gap, 0);
-  const altura = Math.max(1280, topoOffset + totalAlturaCards + rodapeAltura);
+  const topoCabecalho = 360;
+  const headerBarH = 66;
+  const rowGap = 14;
+  const baseRowH = 128;
+
+  const mensagemTexto = (elMensagemExportacao ? elMensagemExportacao.value : MENSAGEM_EXPORT_PADRAO).trim();
+
+  // Separa aviso operacional e versículo (suporta ">", "---", aspas, ou fallback para Salmos 136:1)
+  let avisoTexto = mensagemTexto;
+  let versiculoTexto = "";
+  let versiculoRef = "";
+  const matchVers = mensagemTexto.match(/(?:>{1,2}|[-–—]{2,})?\s*["“]([^"”]+)["”](?:\s*[-–—]\s*(.+))?$/);
+  if (matchVers) {
+    avisoTexto = mensagemTexto.slice(0, matchVers.index).trim().replace(/[>–—-]+\s*$/, "").trim();
+    versiculoTexto = `“${matchVers[1].trim()}”`;
+    versiculoRef = (matchVers[2] || "").trim();
+  } else {
+    const matchSalmo = mensagemTexto.match(/[-–—]\s*(Salmos?\s+[\d:]+.*)$/i);
+    if (matchSalmo) {
+      avisoTexto = mensagemTexto.slice(0, matchSalmo.index).trim();
+      versiculoRef = matchSalmo[1].trim();
+      versiculoTexto = "“Deem graças ao Senhor, porque ele é bom. O seu amor dura para sempre!”";
+    }
+  }
+
+  const tempCanvas = document.createElement("canvas");
+  const tempCtx = tempCanvas.getContext("2d");
+
+  const alturasRows = escalasDoMes.map((item) => {
+    if (item.tipo !== "Santa Ceia") return baseRowH;
+    const msgCeia = (item.mensagem || "").trim();
+    if (!msgCeia) return 196;
+    tempCtx.font = 'italic 600 22px Georgia, "Times New Roman", serif';
+    const linhasCeia = quebrarLinhasCanvas(tempCtx, msgCeia, tableW - 160);
+    return Math.max(216, 176 + linhasCeia.length * 30 + 26);
+  });
+
+  const totalTableH = headerBarH + 14 + alturasRows.reduce((acc, h) => acc + h + rowGap, 0);
+  const footerBoxH = mensagemTexto ? 210 : 0;
+  const altura = Math.max(1500, topoCabecalho + totalTableH + (footerBoxH ? footerBoxH + 56 : 30) + 74);
 
   const canvas = document.createElement("canvas");
   canvas.width = largura;
   canvas.height = altura;
   const ctx = canvas.getContext("2d");
 
-  ctx.fillStyle = "#f6f4ef";
+  // Fundo azul-marinho elegante com gradiente vertical
+  const bgGrad = ctx.createLinearGradient(0, 0, 0, altura);
+  bgGrad.addColorStop(0, "#24160e");
+  bgGrad.addColorStop(0.5, "#2f1e14");
+  bgGrad.addColorStop(1, "#190f09");
+  ctx.fillStyle = bgGrad;
   ctx.fillRect(0, 0, largura, altura);
 
+  // Brilho suave dourado no topo
+  const topGlow = ctx.createRadialGradient(largura / 2, 160, 20, largura / 2, 160, 480);
+  topGlow.addColorStop(0, "rgba(218, 178, 92, 0.22)");
+  topGlow.addColorStop(1, "rgba(218, 178, 92, 0)");
+  ctx.fillStyle = topGlow;
+  ctx.fillRect(0, 0, largura, 520);
+
+  // Moldura sutil dourada nas bordas
+  ctx.strokeStyle = "rgba(218, 178, 92, 0.35)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(14, 14, largura - 28, altura - 28, 22);
+  ctx.stroke();
+
   const logo = await carregarLogoCanvas([
+    "logo-ad-abaete.png",
+    "logo-ad-abaete.jpg",
     "logo-ad-bras.png",
     "Logo elegante A D com Brás_2.png",
     "Logo elegante A D com Brás.png"
   ]);
 
-  desenharMarcaDaguaCanvas(ctx, logo, largura, altura);
-
-  ctx.fillStyle = "#1f3a3d";
-  ctx.fillRect(0, 0, largura, 18);
-  ctx.fillStyle = "#9a6b2f";
-  ctx.fillRect(0, 18, largura, 5);
-
-  desenharLogoCabecalho(ctx, logo, largura);
-
-  ctx.textAlign = "center";
-  ctx.fillStyle = "#9a6b2f";
-  ctx.font = "600 24px Inter, system-ui, sans-serif";
-  ctx.fillText("ORGANIZAÇÃO LITÚRGICA • AD TAUBATÉ - SP (BRÁS)", largura / 2, 200);
-
-  ctx.fillStyle = "#1f3a3d";
-  ctx.font = "600 60px Fraunces, Georgia, serif";
-  ctx.fillText(`Escala Mensal — ${mesSelecionado}`, largura / 2, 262);
-
-  ctx.strokeStyle = "rgba(154, 107, 47, 0.45)";
-  ctx.lineWidth = 2;
+  // Medalhão circular do logo no topo
+  const logoCenterY = 82;
+  const logoRadius = 56;
+  ctx.save();
+  ctx.fillStyle = "rgba(28, 17, 10, 0.92)";
+  ctx.strokeStyle = "#d9b05a";
+  ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.moveTo(76, 274);
-  ctx.lineTo(largura - 76, 274);
+  ctx.arc(largura / 2, logoCenterY, logoRadius, 0, Math.PI * 2);
+  ctx.fill();
   ctx.stroke();
 
-  let y = topoOffset;
-  escalasDoMes.forEach((item, idx) => {
-    const hCard = alturasCards[idx] || alturaCard;
-    const isCeia = item.tipo === "Santa Ceia";
-    const sufixoCeia = isCeia ? " • Santa Ceia 🍇🍞 (1º Coríntios 11:23-26)" : "";
-
-    ctx.fillStyle = "rgba(252, 251, 248, 0.28)";
-    ctx.strokeStyle = isCeia ? "rgba(154, 107, 47, 0.72)" : "rgba(207, 200, 186, 0.72)";
-    ctx.lineWidth = 2;
+  if (logo) {
     ctx.beginPath();
-    ctx.roundRect(72, y, largura - 144, hCard, 18);
+    ctx.arc(largura / 2, logoCenterY, logoRadius - 5, 0, Math.PI * 2);
+    ctx.clip();
+    const ratio = logo.width / logo.height || 1;
+    const drawH = logoRadius * 1.95;
+    const drawW = drawH * ratio;
+    ctx.drawImage(logo, largura / 2 - drawW / 2, logoCenterY - drawH / 2, drawW, drawH);
+  }
+  ctx.restore();
+
+  // Subtítulo com ornamentos laterais
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#e2c275";
+  ctx.font = "600 18px Inter, system-ui, sans-serif";
+  ctx.fillText("—  ORGANIZAÇÃO LITÚRGICA  •  AD TAUBATÉ - SP (BRÁS)  —", largura / 2, 168);
+
+  // Título principal "ESCALA MENSAL"
+  const goldGrad = ctx.createLinearGradient(0, 190, 0, 325);
+  goldGrad.addColorStop(0, "#f5e3ad");
+  goldGrad.addColorStop(0.5, "#d8af57");
+  goldGrad.addColorStop(1, "#b4832c");
+
+  ctx.fillStyle = "#f4efe4";
+  ctx.font = '600 72px Fraunces, Georgia, "Times New Roman", serif';
+  ctx.fillText("ESCALA MENSAL", largura / 2, 240);
+
+  // Mês em destaque dourado com linhas laterais
+  ctx.fillStyle = goldGrad;
+  ctx.font = '600 84px Fraunces, Georgia, "Times New Roman", serif';
+  const mesUpper = mesSelecionado.toUpperCase();
+  ctx.fillText(mesUpper, largura / 2, 322);
+
+  const mesW = ctx.measureText(mesUpper).width;
+  ctx.strokeStyle = "rgba(218, 178, 92, 0.72)";
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(padX + 20, 298);
+  ctx.lineTo(largura / 2 - mesW / 2 - 28, 298);
+  ctx.moveTo(largura / 2 + mesW / 2 + 28, 298);
+  ctx.lineTo(largura - padX - 20, 298);
+  ctx.stroke();
+
+  // Cabeçalho da tabela em azul-marinho com borda dourada
+  const tableHeaderY = topoCabecalho;
+  ctx.fillStyle = "#2b1b12";
+  ctx.strokeStyle = "#d9b05a";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(padX, tableHeaderY, tableW, headerBarH, 12);
+  ctx.fill();
+  ctx.stroke();
+
+  const headers = ["DATA", "ABRIR", "FECHAR", "LATERAL", "FRENTE", "SERVIR A CEIA"];
+  ctx.fillStyle = "#f0d38a";
+  ctx.font = "600 20px Inter, system-ui, sans-serif";
+  ctx.textBaseline = "middle";
+  headers.forEach((h, i) => {
+    ctx.textAlign = "center";
+    ctx.fillText(h, colX[i] + colWidths[i] / 2, tableHeaderY + headerBarH / 2 + 1);
+    if (i > 0) {
+      ctx.strokeStyle = "rgba(218, 178, 92, 0.4)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(colX[i], tableHeaderY + 14);
+      ctx.lineTo(colX[i], tableHeaderY + headerBarH - 14);
+      ctx.stroke();
+    }
+  });
+
+  // Linhas da escala
+  let y = tableHeaderY + headerBarH + 14;
+  ctx.textBaseline = "alphabetic";
+
+  escalasDoMes.forEach((item, idx) => {
+    const hRow = alturasRows[idx] || baseRowH;
+    const isCeia = item.tipo === "Santa Ceia";
+    const mainH = isCeia ? 156 : hRow;
+
+    // Cartão da linha
+    ctx.save();
+    if (isCeia) {
+      const ceiaGrad = ctx.createLinearGradient(padX, y, padX + tableW, y + hRow);
+      ceiaGrad.addColorStop(0, "#fdf6df");
+      ceiaGrad.addColorStop(0.5, "#fbf1cf");
+      ceiaGrad.addColorStop(1, "#f6e7b8");
+      ctx.fillStyle = ceiaGrad;
+      ctx.strokeStyle = "#d9a944";
+      ctx.lineWidth = 2.5;
+    } else {
+      ctx.fillStyle = idx % 2 === 0 ? "#fbf7ef" : "#f4eee1";
+      ctx.strokeStyle = "rgba(202, 184, 146, 0.65)";
+      ctx.lineWidth = 1.5;
+    }
+    ctx.beginPath();
+    ctx.roundRect(padX, y, tableW, hRow, 12);
     ctx.fill();
     ctx.stroke();
+    ctx.restore();
 
-    ctx.fillStyle = "#1f3a3d";
-    ctx.fillRect(72, y, 10, hCard);
-
-    ctx.textAlign = "left";
-    ctx.fillStyle = "#1f3a3d";
-    const tituloCard = `${item.dataFormatada || formatarDataBR(item.data)} • ${item.diaSemana || ""}${sufixoCeia}`;
-    const maxTituloW = largura - 106 - 92;
-    let tituloFontSize = 34;
-    ctx.font = `600 ${tituloFontSize}px Inter, system-ui, sans-serif`;
-    while (tituloFontSize > 22 && ctx.measureText(tituloCard).width > maxTituloW) {
-      tituloFontSize -= 1;
-      ctx.font = `600 ${tituloFontSize}px Inter, system-ui, sans-serif`;
+    // Divisórias verticais discretas na área principal da linha
+    ctx.strokeStyle = isCeia ? "rgba(184, 134, 42, 0.25)" : "rgba(180, 165, 138, 0.35)";
+    ctx.lineWidth = 1.2;
+    for (let i = 1; i < colX.length; i++) {
+      ctx.beginPath();
+      ctx.moveTo(colX[i], y + 18);
+      ctx.lineTo(colX[i], y + mainH - 18);
+      ctx.stroke();
     }
-    ctx.fillText(tituloCard, 106, y + 52);
 
-    ctx.fillStyle = "#2b3332";
-    ctx.font = "500 30px Inter, system-ui, sans-serif";
-    ctx.fillText(`Abrir: ${item.abrir || "-"}   |   Fechar: ${item.fechar || "-"}`, 106, y + 110);
-    ctx.fillText(`Lateral: ${item.lateral || "-"}   |   Frente: ${item.frente || "-"}`, 106, y + 162);
+    // Coluna 0: DATA
+    const cx0 = colX[0] + colWidths[0] / 2;
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#122133";
+    ctx.font = '700 29px Fraunces, Georgia, serif';
+    ctx.fillText(item.dataFormatada || formatarDataBR(item.data), cx0, y + (isCeia ? 48 : 54));
+
+    ctx.fillStyle = "#4d4a44";
+    ctx.font = "600 18px Inter, system-ui, sans-serif";
+    const diaUpper = (item.diaSemana || "").toUpperCase();
+    ctx.fillText(isCeia ? `🏆 ${diaUpper}` : `📅 ${diaUpper}`, cx0, y + (isCeia ? 80 : 88));
 
     if (isCeia) {
-      ctx.fillText(
-        `Servir a Ceia (1): ${item.servir1 || "-"}   |   Servir a Ceia (2): ${item.servir2 || "-"}`,
-        106,
-        y + 214
-      );
-      ctx.fillText(
-        `Servir a Ceia (3): ${item.servir3 || "-"}`,
-        106,
-        y + 266
-      );
+      // Selo dourado "SANTA CEIA"
+      ctx.fillStyle = "#b88224";
+      ctx.beginPath();
+      ctx.roundRect(colX[0] + 24, y + 94, colWidths[0] - 48, 30, 15);
+      ctx.fill();
+      ctx.fillStyle = "#fffaf0";
+      ctx.font = "700 15px Inter, system-ui, sans-serif";
+      ctx.fillText("SANTA CEIA", cx0, y + 114);
+
+      ctx.fillStyle = "#5c4a26";
+      ctx.font = "600 14px Inter, system-ui, sans-serif";
+      ctx.fillText("1º Coríntios 11:23-26", cx0, y + 144);
+    }
+
+    // Coluna 1: ABRIR
+    ctx.fillStyle = "#182433";
+    ctx.font = '600 27px Fraunces, Georgia, serif';
+    ctx.fillText(item.abrir || "-", colX[1] + colWidths[1] / 2, y + mainH / 2 + 9);
+
+    // Coluna 2: FECHAR
+    ctx.fillText(item.fechar || "-", colX[2] + colWidths[2] / 2, y + mainH / 2 + 9);
+
+    // Coluna 3: LATERAL
+    ctx.fillText(item.lateral || "-", colX[3] + colWidths[3] / 2, y + mainH / 2 + 9);
+
+    // Coluna 4: FRENTE (quebra casal em duas linhas)
+    const frenteStr = item.frente || "-";
+    const partesFrente = frenteStr.includes("/") ? frenteStr.split("/").map((p) => p.trim()) : [frenteStr];
+    const cx4 = colX[4] + colWidths[4] / 2;
+    if (partesFrente.length >= 2) {
+      ctx.fillText(partesFrente[0], cx4, y + mainH / 2 - 4);
+      ctx.fillText(partesFrente[1], cx4, y + mainH / 2 + 28);
+    } else {
+      ctx.fillText(partesFrente[0], cx4, y + mainH / 2 + 9);
+    }
+
+    // Coluna 5: SERVIR A CEIA
+    const cx5 = colX[5] + colWidths[5] / 2;
+    if (isCeia) {
+      const serventes = [item.servir1 || "-", item.servir2 || "-", item.servir3 || "-"];
+      serventes.forEach((nome, sIdx) => {
+        const sy = y + 40 + sIdx * 38;
+        ctx.fillStyle = "#c0892b";
+        ctx.beginPath();
+        ctx.arc(colX[5] + 30, sy - 6, 13, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#fffaf0";
+        ctx.font = "700 16px Inter, system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(String(sIdx + 1), colX[5] + 30, sy - 1);
+
+        ctx.textAlign = "left";
+        ctx.fillStyle = "#182433";
+        ctx.font = "600 22px Inter, system-ui, sans-serif";
+        ctx.fillText(nome, colX[5] + 52, sy + 2);
+      });
+    } else {
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#6c675d";
+      ctx.font = "600 28px Inter, system-ui, sans-serif";
+      ctx.fillText("—", cx5, y + mainH / 2 + 9);
+    }
+
+    // Mensagem da Santa Ceia dentro do card dourado
+    if (isCeia) {
       const msgCeia = (item.mensagem || "").trim();
       if (msgCeia) {
-        ctx.font = "500 26px Inter, system-ui, sans-serif";
-        ctx.fillStyle = "#2b3332";
-        const linhasCeia = quebrarLinhasCanvas(ctx, msgCeia, largura - 210);
-        let msgY = y + 318;
+        ctx.strokeStyle = "rgba(184, 134, 42, 0.35)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(padX + 40, y + mainH + 4);
+        ctx.lineTo(padX + tableW - 40, y + mainH + 4);
+        ctx.stroke();
+
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#2b2416";
+        ctx.font = 'italic 600 22px Georgia, "Times New Roman", serif';
+        const linhasCeia = quebrarLinhasCanvas(ctx, msgCeia, tableW - 160);
+        let msgY = y + mainH + 34;
         linhasCeia.forEach((linha) => {
-          ctx.fillText(linha, 106, msgY);
-          msgY += 36;
+          ctx.fillText(linha, largura / 2, msgY);
+          msgY += 30;
         });
       }
     }
 
-    y += hCard + gap;
+    y += hRow + rowGap;
   });
 
+  // Rodapé em dois blocos (Aviso + Versículo)
   if (mensagemTexto) {
-    ctx.save();
-    ctx.font = "600 28px Inter, system-ui, sans-serif";
-    const linhasMsg = quebrarLinhasCanvas(ctx, mensagemTexto, largura - 196);
-    const linhaH = 38;
-    const caixaH = Math.max(108, linhasMsg.length * linhaH + 44);
-    const caixaY = altura - 86 - caixaH;
+    const footerY = y + 20;
+    const gapFooter = 24;
+    const hasTwoCols = Boolean(versiculoTexto);
+    const colW = hasTwoCols ? (tableW - gapFooter) / 2 : tableW;
 
-    ctx.fillStyle = "rgba(246, 244, 239, 0.9)";
-    ctx.strokeStyle = "rgba(154, 107, 47, 0.55)";
+    // Bloco esquerdo: Aviso
+    ctx.fillStyle = "rgba(33, 21, 14, 0.92)";
+    ctx.strokeStyle = "rgba(218, 178, 92, 0.55)";
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.roundRect(72, caixaY, largura - 144, caixaH, 16);
+    ctx.roundRect(padX, footerY, colW, footerBoxH, 16);
     ctx.fill();
     ctx.stroke();
 
-    ctx.textAlign = "center";
-    ctx.fillStyle = "#1f3a3d";
-    ctx.textBaseline = "middle";
-    let textY = caixaY + caixaH / 2 - ((linhasMsg.length - 1) * linhaH) / 2;
-    linhasMsg.forEach((linha) => {
-      ctx.fillText(linha, largura / 2, textY);
-      textY += linhaH;
+    // Ícone relógio circular dourado
+    ctx.strokeStyle = "#d9b05a";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(padX + 54, footerY + footerBoxH / 2, 30, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(padX + 54, footerY + footerBoxH / 2 - 16);
+    ctx.lineTo(padX + 54, footerY + footerBoxH / 2 + 2);
+    ctx.lineTo(padX + 66, footerY + footerBoxH / 2 + 10);
+    ctx.stroke();
+
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#f2eee6";
+    ctx.font = "500 20px Inter, system-ui, sans-serif";
+    const linhasAviso = quebrarLinhasCanvas(ctx, avisoTexto || mensagemTexto, colW - 124);
+    let avY = footerY + footerBoxH / 2 - ((linhasAviso.length - 1) * 26) / 2 + 6;
+    linhasAviso.forEach((linha) => {
+      ctx.fillText(linha, padX + 102, avY);
+      avY += 26;
     });
-    ctx.restore();
+
+    // Bloco direito: Versículo (sempre separado em caixa própria)
+    if (hasTwoCols) {
+      const rx = padX + colW + gapFooter;
+      ctx.fillStyle = "rgba(33, 21, 14, 0.92)";
+      ctx.strokeStyle = "rgba(218, 178, 92, 0.55)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(rx, footerY, colW, footerBoxH, 16);
+      ctx.fill();
+      ctx.stroke();
+
+      // Ícone de livro aberto dourado no topo do cartão do versículo
+      const bx = rx + colW / 2;
+      const by = footerY + 26;
+      ctx.save();
+      ctx.strokeStyle = "#d9b05a";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(bx, by + 6);
+      ctx.quadraticCurveTo(bx - 16, by - 2, bx - 34, by + 4);
+      ctx.lineTo(bx - 34, by + 28);
+      ctx.quadraticCurveTo(bx - 16, by + 22, bx, by + 30);
+      ctx.quadraticCurveTo(bx + 16, by + 22, bx + 34, by + 28);
+      ctx.lineTo(bx + 34, by + 4);
+      ctx.quadraticCurveTo(bx + 16, by - 2, bx, by + 6);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(bx, by + 6);
+      ctx.lineTo(bx, by + 30);
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#f2eee6";
+      ctx.font = 'italic 500 22px Georgia, "Times New Roman", serif';
+      const linhasVers = quebrarLinhasCanvas(ctx, versiculoTexto, colW - 60);
+      let vY = footerY + 86;
+      linhasVers.forEach((linha) => {
+        ctx.fillText(linha, bx, vY);
+        vY += 28;
+      });
+      if (versiculoRef) {
+        ctx.fillStyle = "#e2c275";
+        ctx.font = "600 18px Inter, system-ui, sans-serif";
+        ctx.fillText(`— ${versiculoRef.toUpperCase()} —`, bx, footerY + footerBoxH - 22);
+      }
+    }
   }
 
+  // Barra final com total de cultos
   ctx.textAlign = "center";
-  ctx.fillStyle = "#5f6967";
-  ctx.font = "500 25px Inter, system-ui, sans-serif";
-  ctx.fillText(`Total de cultos/reuniões: ${escalasDoMes.length} • Escala da Igreja`, largura / 2, altura - 42);
+  ctx.fillStyle = "#d9c9a3";
+  ctx.font = "600 19px Inter, system-ui, sans-serif";
+  ctx.fillText(
+    `TOTAL DE CULTOS / REUNIÕES: ${escalasDoMes.length}  •  ESCALA DA IGREJA`,
+    largura / 2,
+    altura - 42
+  );
 
   try {
     const link = document.createElement("a");
-    link.download = `escala-${mesSelecionado.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")}.png`;
+    link.download = `escala-${mesSelecionado.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")}.png`;
     link.href = canvas.toDataURL("image/png");
     link.click();
   } catch {
@@ -1042,6 +1286,7 @@ async function baixarImagemSantaCeia() {
   ctx.fillRect(0, 0, largura, altura);
 
   const logo = await carregarLogoCanvas([
+    "logo-ad-abaete.png",
     "logo-ad-bras.png",
     "Logo elegante A D com Brás_2.png",
     "Logo elegante A D com Brás.png"
